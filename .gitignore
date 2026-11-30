@@ -1,0 +1,27 @@
+# Files Git should NOT track
+
+# R and RStudio session files (personal to each computer)
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# Secrets such as API keys and shinyapps.io tokens
+.Renviron
+.env
+rsconnect/
+
+# Data stays off GitHub so we don't republish data we may lack rights to share.
+# The .gitkeep files keep the empty folders in the repository.
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Operating system clutter
+.DS_Store
+Thumbs.db
+desktop.ini
