@@ -73,6 +73,35 @@ player_stats <- base |>
   ) |>
   relocate(player_id, player_name, name_key, season, season_end, position)
 
+# Position rule (option A): if the roster is missing a position, borrow the
+# player's position from the closest other season; otherwise mark it Unknown.
+# position_source records which happened, so filled values stay visible.
+known_positions <- player_stats |>
+  filter(!is.na(position)) |>
+  select(player_id, known_season = season_end, known_position = position)
+
+borrowed <- player_stats |>
+  filter(is.na(position)) |>
+  select(player_id, season_end) |>
+  inner_join(known_positions, by = "player_id", relationship = "many-to-many") |>
+  # On a tie, use the earlier season, which was known at the time.
+  arrange(abs(known_season - season_end), known_season) |>
+  distinct(player_id, season_end, .keep_all = TRUE) |>
+  select(player_id, season_end, known_position)
+
+player_stats <- player_stats |>
+  left_join(borrowed, by = keys) |>
+  mutate(
+    position_source = case_when(
+      !is.na(position) ~ "roster",
+      !is.na(known_position) ~ "other season",
+      .default = "unknown"
+    ),
+    position = coalesce(position, known_position, "Unknown")
+  ) |>
+  select(-known_position) |>
+  relocate(position_source, .after = position)
+
 # A left join should never change the number of rows.
 stopifnot(nrow(player_stats) == nrow(base))
 
