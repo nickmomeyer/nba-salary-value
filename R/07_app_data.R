@@ -4,6 +4,8 @@
 
 library(tidyverse)
 
+source("R/team_names.R")
+
 read_processed <- function(file) {
   read_csv(
     file.path("data/processed", file),
@@ -28,6 +30,7 @@ typical_miss <- chosen$test_rmse
 app_data <- scores |>
   left_join(stats, by = c("player_id", "season_end")) |>
   mutate(
+    team_name = unname(team_names[main_team]),
     # Separate lists, so pay set by rules does not crowd out market contracts.
     list = case_when(
       is.na(salary_usd) ~ "No salary",

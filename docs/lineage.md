@@ -33,6 +33,9 @@ flowchart LR
   M --> U
   U --> V["app/data/"]
   V --> R["app/app.R<br/>(Shiny dashboard)"]
+  V --> W["08_findings.R"]
+  E --> W
+  W --> P
 ```
 
 ## Steps
@@ -49,6 +52,7 @@ flowchart LR
 | `R/06_model_charts.R` | Model outputs | `docs/figures/` | Model accuracy charts |
 | `R/07_app_data.R` | Model outputs, `player_stats.csv`, match and validation reports | `app/data/` (not on GitHub) | Prepares the dashboard's data and sorts players into contract lists |
 | `app/app.R` | `app/data/` | – | Shiny dashboard |
+| `R/08_findings.R` | `app/data/players.csv`, `player_stats.csv` | `data/processed/findings.csv`, `docs/figures/` | Group-level findings with intervals |
 
 The 2020-21 stats files are used only to give 2021-22 players a prior season.
 Processed files are in `data/processed/`. Raw and processed data are not stored

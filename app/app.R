@@ -19,10 +19,11 @@ chosen_model <- read_csv("data/chosen_model.csv", show_col_types = FALSE)
 typical_miss <- chosen_model$test_rmse
 
 seasons <- sort(unique(players$season), decreasing = TRUE)
-teams <- sort(unique(players$main_team))
+team_list <- players |> distinct(team_name, main_team) |> arrange(team_name)
+teams <- setNames(team_list$main_team, team_list$team_name)
 # Listed positions such as G-F are grouped by the first one, as in the model.
 players <- mutate(players, position_group = str_extract(position, "^[^-]+"))
-positions <- c("All", "G", "F", "C", "Unknown")
+positions <- c("All" = "All", "Guards" = "G", "Forwards" = "F", "Centers" = "C", "Unknown" = "Unknown")
 lists <- c("Market contracts", "Rookie scale", "Two-way", "Paid by another team")
 
 # Names can vary by season, so use each player's latest one.
@@ -52,6 +53,8 @@ millions <- function(x) {
 }
 gap_text <- function(x) ifelse(is.na(x), "–", paste0(ifelse(x > 0, "+", ""), millions(x)))
 percent1 <- function(x) ifelse(is.na(x), "–", sprintf("%.1f%%", 100 * x))
+
+gap_percent <- function(x) ifelse(is.na(x), "–", paste0(ifelse(x > 0, "+", ""), percent1(x)))
 
 style_plot <- function(p, x_title, y_title) {
   p |>
@@ -248,7 +251,7 @@ server <- function(input, output, session) {
       transmute(
         Player = player_name, Season = season, Team = main_team,
         Salary = millions(salary_usd), Estimate = millions(predicted_salary_usd),
-        Gap = gap_text(value_gap_usd), `Gap (% of cap)` = percent1(value_gap_pct_cap)
+        Gap = gap_text(value_gap_usd), `Gap (% of cap)` = gap_percent(value_gap_pct_cap)
       )
   }
   underpaid <- reactive({
@@ -328,7 +331,7 @@ server <- function(input, output, session) {
     data |>
       summarise(
         players = n(), salary = sum(salary_usd), estimate = sum(predicted_salary_usd),
-        .by = main_team
+        .by = c(main_team, team_name)
       ) |>
       mutate(gap = estimate - salary) |>
       arrange(desc(gap))
@@ -356,7 +359,7 @@ server <- function(input, output, session) {
   output$team_table <- renderTable(
     team_data() |>
       transmute(
-        Team = main_team, Players = as.integer(players), Salary = millions(salary),
+        Team = team_name, Players = as.integer(players), Salary = millions(salary),
         Estimate = millions(estimate), Gap = gap_text(gap)
       ),
     striped = TRUE, width = "100%"
