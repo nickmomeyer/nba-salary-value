@@ -5,6 +5,7 @@
 library(tidyverse)
 
 source("R/name_key.R")
+source("R/team_names.R")
 
 data <- read_csv(
   "data/processed/player_value_base.csv",
@@ -12,27 +13,17 @@ data <- read_csv(
 )
 aliases <- read_csv("data/reference/name_aliases.csv", show_col_types = FALSE)
 
-# The salary file uses full team names and the stats use abbreviations.
-team_names <- c(
-  ATL = "Atlanta Hawks", BOS = "Boston Celtics", BKN = "Brooklyn Nets",
-  CHA = "Charlotte Hornets", CHI = "Chicago Bulls", CLE = "Cleveland Cavaliers",
-  DAL = "Dallas Mavericks", DEN = "Denver Nuggets", DET = "Detroit Pistons",
-  GSW = "Golden State Warriors", HOU = "Houston Rockets", IND = "Indiana Pacers",
-  LAC = "Los Angeles Clippers", LAL = "Los Angeles Lakers", MEM = "Memphis Grizzlies",
-  MIA = "Miami Heat", MIL = "Milwaukee Bucks", MIN = "Minnesota Timberwolves",
-  NOP = "New Orleans Pelicans", NYK = "New York Knicks", OKC = "Oklahoma City Thunder",
-  ORL = "Orlando Magic", PHI = "Philadelphia 76ers", PHX = "Phoenix Suns",
-  POR = "Portland Trail Blazers", SAC = "Sacramento Kings", SAS = "San Antonio Spurs",
-  TOR = "Toronto Raptors", UTA = "Utah Jazz", WAS = "Washington Wizards"
-)
-
-# Stats list one team per season, so a mismatch can simply mean a trade or waiver.
+# Compare every team a player appeared for with every team paying them. A
+# mismatch can still be real: a player can be waived, then paid by a team they
+# never played for.
 data <- data |>
   mutate(
-    team_name = unname(team_names[team_abbreviation]),
+    team_name = unname(team_names[main_team]),
     team_agrees = map2_lgl(
-      coalesce(salary_teams, ""), coalesce(team_name, "?"),
-      \(teams, team) team %in% str_split_1(teams, "; ")
+      coalesce(salary_teams, ""), teams_played,
+      \(paying, played) {
+        any(unname(team_names[str_split_1(played, "; ")]) %in% str_split_1(paying, "; "))
+      }
     )
   )
 
@@ -45,6 +36,13 @@ rule <- function(name, severity, failures) {
 
 results <- bind_rows(
   rule("Every team abbreviation is recognised", "error", sum(is.na(data$team_name))),
+  rule("Every player-season has a team from game logs", "error", sum(is.na(data$main_team))),
+  rule("Team count agrees between season stats and game logs", "error",
+       sum(data$team_count != data$teams_in_logs, na.rm = TRUE)),
+  rule("Games differ between season stats and game logs", "warning",
+       sum(data$gp != data$games_in_logs, na.rm = TRUE)),
+  rule("Source team label was not a team the player played for (corrected)", "warning",
+       sum(!map2_lgl(data$team_label_source, data$teams_played, \(l, t) l %in% str_split_1(t, "; ")))),
   rule("No duplicate player-seasons", "error",
        nrow(data) - nrow(distinct(data, player_id, season_end))),
   rule("Player ID, name, season and age are never missing", "error",
@@ -65,13 +63,15 @@ results <- bind_rows(
   rule("Largest salary never exceeds total salary", "error",
        sum(data$salary_largest > data$salary_total, na.rm = TRUE)),
   rule("No single salary is above 45% of the cap", "error",
-       sum(data$salary_largest_pct_cap > 0.45, na.rm = TRUE)),
+       sum(data$salary_pct_cap > 0.45, na.rm = TRUE)),
   rule("Salary cap is present for every row", "error", sum(is.na(data$salary_cap_usd))),
   rule("Position is present or marked Unknown", "error", sum(is.na(data$position))),
   rule("Alias matches agree on team (documented exceptions allowed)", "warning",
        sum(!alias_rows$team_agrees & !alias_rows$name_key %in% exception_keys)),
   rule("Exact-name matches where teams differ (trade or waiver?)", "warning",
        sum(data$match_method == "exact name" & !data$team_agrees)),
+  rule("Modelled salary is from a team the player did not play for", "warning",
+       sum(data$salary_from_other_team)),
   rule("Stats rows without a salary (logged)", "warning",
        sum(data$match_method == "unmatched"))
 ) |>
@@ -86,7 +86,7 @@ write_csv(results, "data/processed/validation_report.csv")
 
 data |>
   filter(!team_agrees, match_method != "unmatched") |>
-  select(season, player_name, match_method, team_abbreviation, team_count,
+  select(season, player_name, match_method, main_team, teams_played, team_label_source,
          salary_teams, salary_total) |>
   write_csv("data/processed/log_team_mismatches.csv", na = "")
 

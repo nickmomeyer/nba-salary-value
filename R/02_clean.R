@@ -49,6 +49,22 @@ bio <- read_table("player_bio") |>
 rosters <- read_table("rosters") |>
   select(player_id, season_end, position)
 
+# Team labels: the source's team can reflect a trade made after the season, so we
+# work out teams from games played. Main team = most minutes for that player.
+team_minutes <- read_table("player_game_logs") |>
+  filter(season_type == "regular-season") |>
+  summarise(team_min = sum(min), team_games = n(), .by = c(player_id, season_end, team_abbreviation)) |>
+  arrange(player_id, season_end, desc(team_min), desc(team_games), team_abbreviation)
+
+teams <- team_minutes |>
+  summarise(
+    main_team = first(team_abbreviation),
+    teams_played = paste(team_abbreviation, collapse = "; "),
+    teams_in_logs = n(),
+    games_in_logs = sum(team_games),
+    .by = c(player_id, season_end)
+  )
+
 # Stop if a table has two rows for a player-season: joining it would
 # silently duplicate rows.
 stop_if_duplicates <- function(data, label) {
@@ -56,7 +72,7 @@ stop_if_duplicates <- function(data, label) {
   if (nrow(duplicates) > 0) stop(label, " has duplicate player-seasons")
 }
 iwalk(
-  list(base = base, advanced = advanced, bio = bio, rosters = rosters),
+  list(base = base, advanced = advanced, bio = bio, rosters = rosters, teams = teams),
   stop_if_duplicates
 )
 
@@ -66,12 +82,14 @@ player_stats <- base |>
   left_join(advanced, by = keys) |>
   left_join(bio, by = keys) |>
   left_join(rosters, by = keys) |>
+  left_join(teams, by = keys) |>
+  rename(team_label_source = team_abbreviation) |>
   mutate(
     season = str_glue("{season_end - 1}-{str_sub(season_end, 3, 4)}") |> as.character(),
     name_key = make_name_key(player_name),
     position = na_if(str_trim(position), "")
   ) |>
-  relocate(player_id, player_name, name_key, season, season_end, position)
+  relocate(player_id, player_name, name_key, season, season_end, position, main_team, teams_played, team_label_source)
 
 # Position rule (option A): if the roster is missing a position, borrow the
 # player's position from the closest other season; otherwise mark it Unknown.

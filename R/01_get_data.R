@@ -24,7 +24,9 @@ tables <- tribble(
   "nba_stats_leaguedash",   "player_stats_base",
   "nba_stats_leaguedash",   "player_stats_advanced",
   "nba_stats_leaguedash",   "player_bio",
-  "nba_stats_rosters",      "rosters"
+  "nba_stats_rosters",      "rosters",
+  # One row per player per game: shows which team they actually played for.
+  "nba_stats_player_game_logs", "player_game_logs"
 )
 
 # One row for every table and season combination.
@@ -69,15 +71,25 @@ walk2(as.character(downloads$url), downloads$path, download_once)
 # Summarise what we have so problems are visible straight away.
 summarise_file <- function(path, file, table, season_end, ...) {
   data <- read_parquet(path)
-  # The rosters file's season_type column is unreliable, so only use it for stats.
-  regular <- if (table == "rosters") data else filter(data, season_type == "Regular Season")
+  # The rosters season_type column is unreliable, so only use it for stats.
+  # Game logs spell the season type differently and have one row per game.
+  is_game_log <- table == "player_game_logs"
+  regular <- if (table == "rosters") {
+    data
+  } else {
+    filter(data, season_type %in% c("Regular Season", "regular-season"))
+  }
   tibble(
     file = as.character(file),
     season_matches = all(as.integer(data$season) == season_end),
     total_rows = nrow(data),
     regular_season_rows = if (table == "rosters") NA_integer_ else nrow(regular),
     unique_players = n_distinct(regular$player_id),
-    duplicate_players = nrow(regular) - n_distinct(regular$player_id),
+    duplicate_rows = if (is_game_log) {
+      nrow(regular) - nrow(distinct(regular, player_id, game_id))
+    } else {
+      nrow(regular) - n_distinct(regular$player_id)
+    },
     max_games = if ("gp" %in% names(regular)) max(regular$gp) else NA_real_,
     missing_player_id = sum(is.na(regular$player_id))
   )
