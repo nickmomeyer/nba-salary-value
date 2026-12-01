@@ -25,3 +25,6 @@ data/processed/*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# App data is rebuilt by R/07_app_data.R and holds player salaries
+app/data/

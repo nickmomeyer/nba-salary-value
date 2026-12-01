@@ -27,7 +27,12 @@ flowchart LR
   Q --> S["player_value_scores.csv<br/>model_comparison.csv<br/>feature_importance.csv"]
   S --> T["06_model_charts.R"]
   T --> P
-  S -.-> R["Dashboard (planned)"]
+  S --> U["07_app_data.R"]
+  E --> U
+  K --> U
+  M --> U
+  U --> V["app/data/"]
+  V --> R["app/app.R<br/>(Shiny dashboard)"]
 ```
 
 ## Steps
@@ -42,6 +47,8 @@ flowchart LR
 | `R/04_explore.R` | `player_value_base.csv`, raw minimum salaries | `docs/figures/` | Exploratory charts |
 | `R/05_model.R` | `player_value_base.csv`, `player_stats.csv` (prior seasons), raw minimum salaries | `player_value_scores.csv`, `model_comparison.csv`, `feature_importance.csv` | Compares models and scores every player-season |
 | `R/06_model_charts.R` | Model outputs | `docs/figures/` | Model accuracy charts |
+| `R/07_app_data.R` | Model outputs, `player_stats.csv`, match and validation reports | `app/data/` (not on GitHub) | Prepares the dashboard's data and sorts players into contract lists |
+| `app/app.R` | `app/data/` | – | Shiny dashboard |
 
 The 2020-21 stats files are used only to give 2021-22 players a prior season.
 Processed files are in `data/processed/`. Raw and processed data are not stored
