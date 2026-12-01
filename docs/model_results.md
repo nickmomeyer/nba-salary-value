@@ -62,6 +62,10 @@ Predictions are right on average at each level:
   so small gaps mean little.
 - **Defense is mostly invisible.** The features reward scoring and playing time, so
   defensive specialists such as Rudy Gobert can look overpaid.
+- **Players on maximum contracts tend to look overpaid.** The model averages similar
+  players, so it rarely estimates near the maximum, and it cannot see star power or
+  playoff impact. The CBA's maximum salary works the other way: it can hold a
+  superstar's pay below their full worth.
 - **Past injuries confuse the model.** A player returning after missing a full
   season has no prior stats, so typical values are filled in.
 - **Pay often reflects older production.** Contracts are signed years in advance, so
@@ -70,5 +74,5 @@ Predictions are right on average at each level:
   similar production on other contracts", not "what they should be paid now".
 - **Some salaries are missing or imprecise.** Missing ones are mostly in 2024-25 and
   2025-26, and some figures are cap hits. See [salary_spot_check.md](salary_spot_check.md).
-- **A public dashboard is undecided.** Data terms need review before publishing
-  player-level results.
+- **The dashboard is not published.** The data sources limit how their data can be
+  republished.

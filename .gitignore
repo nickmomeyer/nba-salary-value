@@ -28,3 +28,6 @@ desktop.ini
 
 # App data is rebuilt by R/07_app_data.R and holds player salaries
 app/data/
+
+# Project brief with personal details; kept on this computer only
+CLAUDE.md

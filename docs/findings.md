@@ -24,7 +24,7 @@ draft round and years since the draft.
 ## 2. Most other contracts are close to the estimate
 
 Among market contracts, the average gap is **0.0 points** (-0.5 to 0.4). **72%** of
-player-seasons are within the model's typical miss (4.6 points), 13% are paid less,
+player-seasons are within the model's typical miss (4.6 points, ≈ $7M at the 2025-26 cap), 13% are paid less,
 and 14% are paid more. The near-zero average is expected, because the model learned
 from this group. It does not show that individual players are paid fairly.
 
