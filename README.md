@@ -30,6 +30,10 @@ data can be republished.
 ![Overview tab](docs/figures/app_overview.png)
 ![Teams tab](docs/figures/app_teams.png)
 
+Dark mode:
+
+![Overview tab in dark mode](docs/figures/app_overview_dark.png)
+
 ## Approach
 
 | Stage | What I did |

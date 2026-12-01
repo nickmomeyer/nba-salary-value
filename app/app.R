@@ -17,6 +17,8 @@ quality <- read_csv("data/quality.csv", show_col_types = FALSE)
 match_report <- read_csv("data/match_report.csv", show_col_types = FALSE)
 chosen_model <- read_csv("data/chosen_model.csv", show_col_types = FALSE)
 typical_miss <- chosen_model$test_rmse
+# Headline numbers for the value boxes, written by R/08_findings.R.
+headline <- read_csv("data/headline.csv", show_col_types = FALSE)
 
 seasons <- sort(unique(players$season), decreasing = TRUE)
 team_list <- players |> distinct(team_name, main_team) |> arrange(team_name)
@@ -34,13 +36,18 @@ player_choices <- setNames(player_names$player_id, player_names$player_name)
 
 # ---- Look and formatting ----------------------------------------------------------
 
-ink <- "#191919"
-muted <- "#666666"
-verdict_colors <- c(
-  "Paid less than estimate" = "#257de0",
-  "Close to estimate" = "#9c9c9c",
-  "Paid more than estimate" = "#f47230"
+navy <- "#0b1533"
+# Blue and orange were checked for color-blind readers, in both modes.
+light_colors <- list(
+  less = "#0062ff", close = "#8b93a3", more = "#ff5a1f",
+  ink = "#131a2e", muted = "#5c657a", grid = "#e4e8f0", surface = "#ffffff"
 )
+dark_colors <- list(
+  less = "#3f8cff", close = "#8790a3", more = "#f56a1c",
+  ink = "#eef1f8", muted = "#a7b0c4", grid = "#2b3550", surface = "#151c2f"
+)
+verdicts <- c("Paid less than estimate", "Close to estimate", "Paid more than estimate")
+verdict_colors <- function(pal) setNames(c(pal$less, pal$close, pal$more), verdicts)
 # Shapes back up the colors for readers who cannot tell them apart.
 verdict_shapes <- c(
   "Paid less than estimate" = "circle",
@@ -56,22 +63,76 @@ percent1 <- function(x) ifelse(is.na(x), "–", sprintf("%.1f%%", 100 * x))
 
 gap_percent <- function(x) ifelse(is.na(x), "–", paste0(ifelse(x > 0, "+", ""), percent1(x)))
 
-style_plot <- function(p, x_title, y_title) {
+plot_font <- "Barlow, sans-serif"
+
+style_plot <- function(p, x_title, y_title, pal) {
   p |>
     layout(
-      xaxis = list(title = x_title, gridcolor = "#e6e6e6", zeroline = FALSE),
-      yaxis = list(title = y_title, gridcolor = "#e6e6e6", zeroline = FALSE),
-      font = list(color = ink), paper_bgcolor = "#ffffff", plot_bgcolor = "#ffffff",
+      xaxis = list(title = x_title, gridcolor = pal$grid, zeroline = FALSE),
+      yaxis = list(title = y_title, gridcolor = pal$grid, zeroline = FALSE),
+      font = list(color = pal$ink, family = plot_font, size = 14),
+      paper_bgcolor = pal$surface, plot_bgcolor = pal$surface,
+      hoverlabel = list(
+        bgcolor = navy, bordercolor = navy, align = "left",
+        font = list(color = "#ffffff", family = plot_font, size = 14)
+      ),
       legend = list(orientation = "h", y = 1.12)
     ) |>
     config(displayModeBar = FALSE)
 }
 
-empty_plot <- function(message) {
+empty_plot <- function(message, pal) {
   plotly_empty(type = "scatter", mode = "markers") |>
-    layout(title = list(text = message, font = list(size = 14, color = muted))) |>
+    layout(
+      title = list(text = message, font = list(size = 14, color = pal$muted)),
+      paper_bgcolor = pal$surface, plot_bgcolor = pal$surface
+    ) |>
     config(displayModeBar = FALSE)
 }
+
+# A dark box with a colored edge; the edge is never the only signal.
+stat_box <- function(title, value, note, edge) {
+  value_box(
+    title = title, value = value, p(class = "stat-note", note),
+    theme = value_box_theme(bg = navy, fg = "#ffffff"),
+    class = paste("stat-box", edge)
+  )
+}
+
+styles <- "
+  .one-line td, .one-line th { white-space: nowrap; padding: 0.35rem 0.5rem !important; }
+  .one-line { overflow-x: auto; font-size: 0.9rem; }
+  .navbar { border-bottom: 4px solid #ff5a1f !important; }
+  .navbar-brand { font-family: 'Barlow Condensed', sans-serif; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.03em; font-size: 1.6rem; }
+  .card-header { font-family: 'Barlow Condensed', sans-serif; font-weight: 600;
+    font-size: 1.25rem !important; letter-spacing: 0.02em; }
+  .stat-box { border: 0; border-left: 6px solid #8b93a3; min-height: 0 !important; }
+  .stat-box .value-box-area { padding: 0.9rem 1.1rem !important; justify-content: flex-start !important; }
+  .stat-box.edge-blue { border-left-color: #3f8cff; }
+  .stat-box.edge-orange { border-left-color: #ff5a1f; }
+  .stat-box .value-box-title { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.85rem; }
+  .stat-box .value-box-value { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 2.5rem; line-height: 1.1; }
+  /* Own grid: bslib columns stack on phones, and these fit two per row. */
+  .stat-row { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat-row .bslib-value-box { margin: 0; }
+  .stat-note { font-size: 0.85rem; margin: 0; opacity: 0.9; font-weight: 400; line-height: 1.3; }
+  @media (max-width: 991px) { .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 575px) {
+    .stat-row.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-row.three > :last-child { grid-column: span 2; }
+    .stat-box .value-box-area { padding: 0.7rem 0.75rem !important; }
+    .stat-box .value-box-title { font-size: 0.75rem; }
+    .stat-box .value-box-value { font-size: 1.9rem; }
+    .stat-note { font-size: 0.78rem; }
+  }
+  .table { --bs-table-bg: transparent; }
+  [data-bs-theme=dark] { --bs-body-bg: #0b1020; --bs-body-color: #eef1f8; --bs-card-bg: #151c2f;
+    --bs-border-color: #2b3550; --bs-secondary-color: #a7b0c4; --bs-link-color: #6aa5ff; --bs-link-color-rgb: 106,165,255; }
+  [data-bs-theme=dark] .card, [data-bs-theme=dark] .bslib-card { --bs-card-bg: #151c2f; --bs-card-cap-bg: #151c2f; }
+  [data-bs-theme=dark] .text-muted { color: #a7b0c4 !important; }
+"
 
 # Plain-English notes for checks that flag rows we know about.
 flag_notes <- c(
@@ -97,15 +158,38 @@ minutes_slider <- function(id) {
 
 ui <- page_navbar(
   title = "NBA value vs. salary",
-  theme = bs_theme(version = 5, primary = "#257de0", bg = "#ffffff", fg = ink),
-  fillable = "Overview",
-  # Keep table cells on one line; let a table scroll sideways if it is too wide.
-  header = tags$style(HTML(
-    ".one-line td, .one-line th { white-space: nowrap; padding: 0.35rem 0.5rem !important; }
-     .one-line { overflow-x: auto; font-size: 0.9rem; }"
-  )),
+  theme = bs_theme(
+    version = 5, preset = "shiny", primary = "#0062ff",
+    base_font = font_google("Barlow", wght = c(400, 500, 600)),
+    heading_font = font_google("Barlow Condensed", wght = c(600, 700))
+  ),
+  navbar_options = navbar_options(bg = navy, theme = "dark", underline = TRUE),
+  fillable = FALSE,
+  header = tags$style(HTML(styles)),
   nav_panel(
     "Overview",
+    div(
+      class = "stat-row",
+      stat_box(
+        "Pay variation explained", sprintf("%.0f%%", 100 * chosen_model$test_r2),
+        "R² on players held out for testing", "edge-blue"
+      ),
+      stat_box(
+        "Typical miss", sprintf("≈ $%.0fM", chosen_model$typical_miss_usd / 1e6),
+        sprintf("%.1f points of the %s cap", 100 * typical_miss, chosen_model$cap_season), "edge-orange"
+      ),
+      stat_box(
+        "Rookie-scale surplus", sprintf("≈ $%.1fM", headline$rookie_gap_usd / 1e6),
+        sprintf(
+          "Average estimate above pay: %.1f points of the cap (95%% interval %.1f to %.1f)",
+          100 * headline$rookie_gap, 100 * headline$rookie_low, 100 * headline$rookie_high
+        ), "edge-blue"
+      ),
+      stat_box(
+        "Player-seasons analyzed", format(nrow(players), big.mark = ","),
+        sprintf("%s to %s", min(seasons), max(seasons)), "edge-orange"
+      )
+    ),
     layout_sidebar(
       sidebar = sidebar(
         selectInput("ov_season", "Season", seasons),
@@ -151,6 +235,7 @@ ui <- page_navbar(
         selectizeInput("pl_player", "Player", choices = NULL),
         p(class = "text-muted small", "Type a name to search.")
       ),
+      uiOutput("pl_boxes"),
       card(
         full_screen = TRUE,
         card_header("Salary vs. estimated value"),
@@ -217,12 +302,17 @@ ui <- page_navbar(
         card(card_header("Data quality checks"), tableOutput("quality_table"))
       )
     )
-  )
+  ),
+  nav_spacer(),
+  nav_item(input_dark_mode(id = "color_mode", mode = "light"))
 )
 
 # ---- Server -----------------------------------------------------------------------
 
 server <- function(input, output, session) {
+  # Charts are drawn by plotly, so they need the colors of the current mode.
+  pal <- reactive(if (identical(input$color_mode, "dark")) dark_colors else light_colors)
+
   updateSelectizeInput(
     session, "pl_player", choices = player_choices,
     selected = unname(player_choices["LeBron James"]), server = TRUE
@@ -238,29 +328,29 @@ server <- function(input, output, session) {
 
   output$overview_plot <- renderPlotly({
     data <- overview_data()
-    if (nrow(data) == 0) return(empty_plot("No players match these filters"))
+    if (nrow(data) == 0) return(empty_plot("No players match these filters", pal()))
     top <- max(data$salary_usd, data$predicted_salary_usd) / 1e6 * 1.05
+    colors <- verdict_colors(pal())
     plot_ly(
       data,
       x = ~ predicted_salary_usd / 1e6, y = ~ salary_usd / 1e6,
       type = "scatter", mode = "markers",
-      color = ~ factor(verdict, names(verdict_colors)), colors = verdict_colors,
-      symbol = ~ factor(verdict, names(verdict_shapes)), symbols = verdict_shapes,
-      marker = list(size = 9, opacity = 0.75, line = list(color = "#ffffff", width = 1)),
+      color = ~ factor(verdict, verdicts), colors = colors,
+      symbol = ~ factor(verdict, verdicts), symbols = verdict_shapes,
+      marker = list(size = 11, opacity = 0.95, line = list(color = pal()$surface, width = 1)),
       hoverinfo = "text",
       text = ~ paste0(
-        "<b>", player_name, "</b> (", main_team, ")<br>", list,
-        "<br>Salary: ", millions(salary_usd),
-        "<br>Estimate: ", millions(predicted_salary_usd),
-        "<br>Gap: ", gap_text(value_gap_usd),
+        "<b>", player_name, "</b>  ", main_team,
+        "<br>Salary <b>", millions(salary_usd), "</b>  Estimate <b>", millions(predicted_salary_usd), "</b>",
+        "<br>Gap <b>", gap_text(value_gap_usd), "</b>  ", list,
         "<br>", sprintf("%.1f pts, %.1f reb, %.1f ast", ppg, rpg, apg)
       )
     ) |>
       layout(shapes = list(list(
         type = "line", x0 = 0, y0 = 0, x1 = top, y1 = top,
-        line = list(color = muted, dash = "dash", width = 1)
+        line = list(color = pal()$muted, dash = "dash", width = 1.5)
       ))) |>
-      style_plot("Estimated value ($ millions)", "Actual salary ($ millions)")
+      style_plot("Estimated value ($ millions)", "Actual salary ($ millions)", pal())
   })
 
   # Leaderboards
@@ -312,27 +402,47 @@ server <- function(input, output, session) {
     players |> filter(player_id == input$pl_player) |> arrange(season_end)
   })
 
+  # Latest season only. A missing salary shows a dash rather than an older figure.
+  output$pl_boxes <- renderUI({
+    latest <- slice_max(player_data(), season_end, n = 1)
+    edge <- case_when(
+      is.na(latest$verdict) ~ "edge-none",
+      latest$verdict == "Paid less than estimate" ~ "edge-blue",
+      latest$verdict == "Paid more than estimate" ~ "edge-orange",
+      .default = "edge-none"
+    )
+    div(
+      class = "stat-row three",
+      stat_box(paste("Salary,", latest$season), millions(latest$salary_usd), latest$team_name, "edge-orange"),
+      stat_box(paste("Estimate,", latest$season), millions(latest$predicted_salary_usd), "From a model that never saw this player", "edge-blue"),
+      stat_box(
+        paste("Gap,", latest$season), gap_text(latest$value_gap_usd),
+        if (is.na(latest$verdict)) "No salary in our data" else latest$verdict, edge
+      )
+    )
+  })
+
   output$player_plot <- renderPlotly({
     data <- player_data()
     plot <- plot_ly(data, x = ~season) |>
       add_trace(
         y = ~ predicted_salary_usd / 1e6, type = "scatter", mode = "lines+markers",
-        name = "Estimated value", line = list(color = "#257de0", width = 2),
-        marker = list(color = "#257de0", size = 9),
+        name = "Estimated value", line = list(color = pal()$less, width = 3.5),
+        marker = list(color = pal()$less, size = 11),
         hovertemplate = "Estimate: $%{y:.1f}M<extra></extra>"
       )
     # A player with no salary in any season gets only the estimate line.
     if (any(!is.na(data$salary_usd))) {
       plot <- plot |> add_trace(
         y = ~ salary_usd / 1e6, type = "scatter", mode = "lines+markers",
-        name = "Actual salary", line = list(color = "#f47230", width = 2, dash = "dash"),
-        marker = list(color = "#f47230", size = 9, symbol = "square"),
+        name = "Actual salary", line = list(color = pal()$more, width = 3.5, dash = "dash"),
+        marker = list(color = pal()$more, size = 11, symbol = "square"),
         hovertemplate = "Salary: $%{y:.1f}M<extra></extra>"
       )
     }
     plot |>
       layout(hovermode = "x unified") |>
-      style_plot("", "$ millions") |>
+      style_plot("", "$ millions", pal()) |>
       layout(
         # Start at zero, with headroom so the top marker is not cut off.
         yaxis = list(range = c(
@@ -376,14 +486,14 @@ server <- function(input, output, session) {
     plot_ly(
       data, x = ~ gap / 1e6, y = ~main_team, type = "bar", orientation = "h",
       color = ~direction,
-      colors = c("Estimate above salary" = "#257de0", "Salary above estimate" = "#f47230"),
+      colors = c("Estimate above salary" = pal()$less, "Salary above estimate" = pal()$more),
       hoverinfo = "text", textposition = "none",
       text = ~ paste0(
-        "<b>", team_name, "</b><br>Salary: ", millions(salary), "<br>Estimate: ", millions(estimate),
-        "<br>Gap: ", gap_text(gap), "<br>Players counted: ", players
+        "<b>", team_name, "</b><br>Salary <b>", millions(salary), "</b>  Estimate <b>", millions(estimate), "</b>",
+        "<br>Gap <b>", gap_text(gap), "</b><br>Players counted: ", players
       )
     ) |>
-      style_plot("Estimated value minus salary (millions of dollars)", "") |>
+      style_plot("Estimated value minus salary (millions of dollars)", "", pal()) |>
       layout(
         bargap = 0.35,
         xaxis = list(tickformat = "$,.0f", ticksuffix = "M", automargin = TRUE),

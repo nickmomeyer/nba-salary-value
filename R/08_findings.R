@@ -126,3 +126,15 @@ bind_rows(
   mutate(season_groups, set = "Season (market)")
 ) |>
   write_csv("data/processed/findings.csv")
+
+# Headline numbers for the dashboard's value boxes, in dollars at the latest cap.
+rookie_row <- filter(groups, group == "Rookie scale with a prior season")
+latest_cap <- read_csv("data/reference/salary_cap.csv", show_col_types = FALSE) |>
+  slice_max(season_end, n = 1)
+tibble(
+  rookie_gap = rookie_row$mean_gap,
+  rookie_low = rookie_row$low,
+  rookie_high = rookie_row$high,
+  rookie_gap_usd = rookie_row$mean_gap * latest_cap$salary_cap_usd
+) |>
+  write_csv("app/data/headline.csv")
