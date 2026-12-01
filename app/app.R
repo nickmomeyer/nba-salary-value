@@ -73,6 +73,22 @@ empty_plot <- function(message) {
     config(displayModeBar = FALSE)
 }
 
+# Plain-English notes for checks that flag rows we know about.
+flag_notes <- c(
+  "Games differ between season stats and game logs" =
+    "One player's game count differs by one between two NBA files. Too small to matter.",
+  "Source team label was not a team the player played for (corrected)" =
+    "The source labelled these players with a later team. We use the team from game logs instead.",
+  "Multi-team players over 82 games" =
+    "Players traded midseason can play more than 82 games. Both cases are real.",
+  "Exact-name matches where teams differ (trade or waiver?)" =
+    "The paying team differs from the team played for. Trades and waivers can cause this; logged, not each checked by hand.",
+  "Modelled salary is from a team the player did not play for" =
+    "Often a former team's payout or a trade. Left out of training and listed separately, except two-way players.",
+  "Stats rows without a salary (logged)" =
+    "The salary source has no figure for these players. Left blank and not used in training."
+)
+
 # ---- UI ---------------------------------------------------------------------------
 
 minutes_slider <- function(id) {
@@ -85,7 +101,8 @@ ui <- page_navbar(
   fillable = "Overview",
   # Keep table cells on one line; let a table scroll sideways if it is too wide.
   header = tags$style(HTML(
-    ".one-line td, .one-line th { white-space: nowrap; } .one-line { overflow-x: auto; }"
+    ".one-line td, .one-line th { white-space: nowrap; padding: 0.35rem 0.5rem !important; }
+     .one-line { overflow-x: auto; font-size: 0.9rem; }"
   )),
   nav_panel(
     "Overview",
@@ -96,7 +113,10 @@ ui <- page_navbar(
         minutes_slider("ov_minutes"),
         p(class = "text-muted small",
           "Dots below the dashed line are paid less than the model's estimate.",
-          "Grey dots are within the model's typical miss, so too close to call.")
+          sprintf(
+            "Grey dots are within the model's typical miss (%.1f points of the cap, ≈ $%.0fM), so too close to call.",
+            100 * typical_miss, chosen_model$typical_miss_usd / 1e6
+          ))
       ),
       card(
         full_screen = TRUE,
@@ -117,7 +137,8 @@ ui <- page_navbar(
         uiOutput("lb_note")
       ),
       layout_columns(
-        col_widths = breakpoints(sm = 12, xxl = 6),
+        # Stacked, so every column has room.
+        col_widths = 12,
         card(card_header("Most underpaid vs. estimate"), div(class = "one-line", tableOutput("lb_under"))),
         card(card_header("Most overpaid vs. estimate"), div(class = "one-line", tableOutput("lb_over")))
       )
@@ -153,7 +174,7 @@ ui <- page_navbar(
       card(
         full_screen = TRUE,
         card_header("Estimated value minus salary, by team"),
-        plotlyOutput("team_plot", height = "720px")
+        plotlyOutput("team_plot", height = "780px", fill = FALSE)
       ),
       card(card_header("Team totals"), tableOutput("team_table"))
     )
@@ -178,10 +199,17 @@ ui <- page_navbar(
         tags$ul(
           tags$li("Individual estimates are rough. Small gaps mean little."),
           tags$li("Defense is mostly invisible to the model, so defenders can look overpaid."),
+          tags$li("Players on maximum contracts tend to look overpaid: the model averages similar players,",
+            "so it rarely estimates near the maximum, and it cannot see star power or playoff impact.",
+            "The CBA's maximum salary works the other way: it can hold a superstar's pay below their full worth."),
           tags$li("Contracts are signed years ahead, so a gap can reflect timing."),
           tags$li("Rookie and two-way pay is set largely by rules, so those players are listed separately."),
           tags$li("Contract types are partly inferred, and some salaries are cap hits."),
           tags$li("Some salaries are missing, mostly in 2024-25 and 2025-26.")
+        ),
+        p(
+          "Built by Nick Momeyer. ",
+          a("View the code on GitHub", href = "https://github.com/nickmomeyer/nba-salary-value", target = "_blank", rel = "noopener")
         )
       ),
       div(
@@ -247,12 +275,15 @@ server <- function(input, output, session) {
 
   # Rank by share of cap, so seasons with different caps are comparable.
   leaderboard_table <- function(data) {
+    hide <- if (input$lb_season == "All seasons") character() else "Season"
     data |>
       transmute(
         Player = player_name, Season = season, Team = main_team,
         Salary = millions(salary_usd), Estimate = millions(predicted_salary_usd),
         Gap = gap_text(value_gap_usd), `Gap (% of cap)` = gap_percent(value_gap_pct_cap)
-      )
+      ) |>
+      # With one season chosen, the column would repeat the same value.
+      select(!any_of(hide))
   }
   underpaid <- reactive({
     leaderboard_data() |> filter(value_gap_pct_cap > 0) |>
@@ -348,12 +379,17 @@ server <- function(input, output, session) {
       colors = c("Estimate above salary" = "#257de0", "Salary above estimate" = "#f47230"),
       hoverinfo = "text", textposition = "none",
       text = ~ paste0(
-        "<b>", main_team, "</b><br>Salary: ", millions(salary), "<br>Estimate: ", millions(estimate),
-        "<br>Gap: ", gap_text(gap), "<br>Players: ", players
+        "<b>", team_name, "</b><br>Salary: ", millions(salary), "<br>Estimate: ", millions(estimate),
+        "<br>Gap: ", gap_text(gap), "<br>Players counted: ", players
       )
     ) |>
-      style_plot("Estimate minus salary ($ millions)", "") |>
-      layout(bargap = 0.35)
+      style_plot("Estimated value minus salary (millions of dollars)", "") |>
+      layout(
+        bargap = 0.35,
+        xaxis = list(tickformat = "$,.0f", ticksuffix = "M", automargin = TRUE),
+        # Show every team label instead of letting plotly skip some.
+        yaxis = list(tickmode = "linear", dtick = 1, automargin = TRUE)
+      )
   })
 
   output$team_table <- renderTable(
@@ -367,8 +403,8 @@ server <- function(input, output, session) {
 
   # About
   output$accuracy <- renderText(sprintf(
-    "on players held out for testing, the typical miss is %.1f points of the cap (R² %.2f). On the charts, gaps smaller than that are called close to the estimate.",
-    100 * typical_miss, chosen_model$test_r2
+    "on players held out for testing, the typical miss is %.1f points of the cap (≈ $%.0fM at the %s cap; R² %.2f). On the charts, gaps smaller than that are called close to the estimate.",
+    100 * typical_miss, chosen_model$typical_miss_usd / 1e6, chosen_model$cap_season, chosen_model$test_r2
   ))
   output$match_table <- renderTable(
     match_report |>
@@ -378,14 +414,24 @@ server <- function(input, output, session) {
       ),
     width = "100%"
   )
+  # A flagged check without a note is new, so it is not called expected.
   output$quality_table <- renderTable(
     quality |>
-      mutate(order = match(result, c("FAIL", "review", "pass"))) |>
+      mutate(
+        note = coalesce(unname(flag_notes[rule]), ""),
+        order = match(result, c("FAIL", "review", "pass"))
+      ) |>
       arrange(order) |>
       transmute(
         Check = rule,
-        Result = c(FAIL = "Failed", review = "Review", pass = "Passed")[result],
-        Rows = as.integer(failures)
+        Result = case_when(
+          result == "FAIL" ~ "Failed",
+          result == "pass" ~ "Passed",
+          note != "" ~ "Flagged (expected)",
+          .default = "Flagged (needs review)"
+        ),
+        Rows = as.integer(failures),
+        `What it means` = if_else(result == "review", note, "")
       ),
     width = "100%"
   )

@@ -22,9 +22,12 @@ stats <- read_processed("player_stats.csv") |>
   )
 
 # A gap smaller than the model's typical test error is too small to call.
+latest_cap <- read_csv("data/reference/salary_cap.csv", show_col_types = FALSE) |>
+  slice_max(season_end, n = 1)
 chosen <- read_csv("data/processed/model_comparison.csv", show_col_types = FALSE) |>
   filter(!is.na(cv_rmse)) |>
-  slice_min(cv_rmse, n = 1)
+  slice_min(cv_rmse, n = 1) |>
+  mutate(typical_miss_usd = test_rmse * latest_cap$salary_cap_usd, cap_season = latest_cap$season)
 typical_miss <- chosen$test_rmse
 
 app_data <- scores |>
