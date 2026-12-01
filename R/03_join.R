@@ -12,7 +12,9 @@ source("R/team_names.R")
 stats <- read_csv(
   "data/processed/player_stats.csv",
   col_types = cols(player_id = col_character()), show_col_types = FALSE
-)
+) |>
+  # 2020-21 is kept in player_stats.csv only for prior-season features.
+  filter(season_end >= 2022)
 
 # The salary file's season_year is the year a season STARTS (2025 = 2025-26).
 # Our stats use the year it ENDS, so convert before joining.

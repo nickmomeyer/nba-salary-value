@@ -5,6 +5,8 @@
 
 library(tidyverse)
 
+source("R/contract_group.R")
+
 dir.create("docs/figures", showWarnings = FALSE, recursive = TRUE)
 
 data <- read_csv(
@@ -16,28 +18,10 @@ data <- read_csv(
   show_col_types = FALSE
 )
 
-minimums <- read_csv("data/raw/salaries/min_salaries.csv", show_col_types = FALSE) |>
-  transmute(season_end = season_year + 1, vet_min_usd = ten_year_veteran_minimum)
-
-# First-round picks are usually on rookie-scale deals for their first four
-# seasons. Late signings and players who were waived will be misplaced.
-# "Minimum range" means at or below the 10-year veteran minimum, so it can
-# include some cheap deals that were not minimum contracts.
 explore <- data |>
   filter(has_salary) |>
-  left_join(minimums, by = "season_end") |>
-  mutate(
-    draft_start = suppressWarnings(as.numeric(draft_year)),
-    seasons_since_draft = season_end - 1 - draft_start,
-    contract_group = case_when(
-      two_way_any ~ "Two-way",
-      coalesce(draft_round == "1" & between(seasons_since_draft, 0, 3), FALSE) ~ "Rookie scale (approx.)",
-      salary_usd <= vet_min_usd ~ "Minimum range",
-      .default = "Likely open market"
-    ) |>
-      factor(levels = c("Likely open market", "Rookie scale (approx.)", "Minimum range", "Two-way")),
-    ppg = pts / gp
-  )
+  add_contract_group() |>
+  mutate(ppg = pts / gp)
 
 theme_set(
   theme_minimal(base_size = 12) +

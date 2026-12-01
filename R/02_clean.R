@@ -7,7 +7,8 @@ library(nanoparquet)
 
 source("R/name_key.R")
 
-season_end_years <- 2022:2026
+# 2020-21 is included only so 2021-22 players have a prior season.
+season_end_years <- 2021:2026
 
 read_table <- function(table) {
   season_end_years |>

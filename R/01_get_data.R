@@ -15,8 +15,8 @@ raw_dir <- "data/raw"
 log_path <- file.path(raw_dir, "download_log.csv")
 base_url <- "https://github.com/sportsdataverse/sportsdataverse-data/releases/download"
 
-# 2021-22 through 2025-26
-season_end_years <- 2022:2026
+# 2021-22 through 2025-26, plus 2020-21 (used only for prior-season features)
+season_end_years <- 2021:2026
 
 # Each table lives in a "release" (a folder of files on GitHub).
 tables <- tribble(
