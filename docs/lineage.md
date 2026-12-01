@@ -21,8 +21,13 @@ flowchart LR
   J --> O["04_explore.R"]
   H --> O
   O --> P["docs/figures/"]
-  J -.-> Q["Model (planned)"]
-  Q -.-> R["Dashboard (planned)"]
+  J --> Q["05_model.R"]
+  E --> Q
+  H --> Q
+  Q --> S["player_value_scores.csv<br/>model_comparison.csv<br/>feature_importance.csv"]
+  S --> T["06_model_charts.R"]
+  T --> P
+  S -.-> R["Dashboard (planned)"]
 ```
 
 ## Steps
@@ -35,9 +40,12 @@ flowchart LR
 | `R/03_join.R` | `player_stats.csv`, raw salaries, `data/reference/` | `player_value_base.csv`, `match_report.csv`, `log_unmatched_stats.csv`, `log_unmatched_salaries.csv` | Matches salaries, converts to % of cap, logs what did not match |
 | `R/validate.R` | `player_value_base.csv`, `data/reference/`, data dictionary | `validation_report.csv`, `log_team_mismatches.csv` | Runs the quality rules; stops on errors |
 | `R/04_explore.R` | `player_value_base.csv`, raw minimum salaries | `docs/figures/` | Exploratory charts |
+| `R/05_model.R` | `player_value_base.csv`, `player_stats.csv` (prior seasons), raw minimum salaries | `player_value_scores.csv`, `model_comparison.csv`, `feature_importance.csv` | Compares models and scores every player-season |
+| `R/06_model_charts.R` | Model outputs | `docs/figures/` | Model accuracy charts |
 
+The 2020-21 stats files are used only to give 2021-22 players a prior season.
 Processed files are in `data/processed/`. Raw and processed data are not stored
-on GitHub. `R/name_key.R` and `R/team_names.R` are helpers used by these scripts.
+on GitHub. `R/name_key.R`, `R/team_names.R` and `R/contract_group.R` are helpers used by these scripts.
 
 ## Season labels
 
