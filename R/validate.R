@@ -13,6 +13,12 @@ data <- read_csv(
 )
 aliases <- read_csv("data/reference/name_aliases.csv", show_col_types = FALSE)
 
+# Every column must be described in the data dictionary. Names there are in backticks.
+dictionary <- read_lines("docs/data_dictionary.md")
+documented <- str_match(dictionary, "^\\| `([a-z0-9_]+)` \\|")[, 2]
+undocumented <- setdiff(names(data), documented)
+not_in_data <- setdiff(na.omit(documented), names(data))
+
 # Compare every team a player appeared for with every team paying them. A
 # mismatch can still be real: a player can be waived, then paid by a team they
 # never played for.
@@ -43,6 +49,8 @@ results <- bind_rows(
        sum(data$gp != data$games_in_logs, na.rm = TRUE)),
   rule("Source team label was not a team the player played for (corrected)", "warning",
        sum(!map2_lgl(data$team_label_source, data$teams_played, \(l, t) l %in% str_split_1(t, "; ")))),
+  rule("Every column is in the data dictionary", "error", length(undocumented)),
+  rule("Data dictionary has no columns missing from the data", "error", length(not_in_data)),
   rule("No duplicate player-seasons", "error",
        nrow(data) - nrow(distinct(data, player_id, season_end))),
   rule("Player ID, name, season and age are never missing", "error",
